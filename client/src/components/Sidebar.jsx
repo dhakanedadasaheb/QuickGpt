@@ -1,11 +1,40 @@
 import moment from 'moment'
 import { useState } from "react"
+import toast from 'react-hot-toast'
 import { assets } from "../assets/assets"
 import { useAppContext } from "../context/AppContext"
 
 const Sidebar = ({ isMenuOpen, setIsMenuOpen }) => {
-  const { setSelectedChat, chats, theme, setTheme, user, navigate } = useAppContext()
+  const { setSelectedChat, chats, theme, setTheme, user, navigate ,createNewChat , axios , fetchUserChats , token , setToken,setChats} = useAppContext()
   const [search, setSearch] = useState('')
+  const logout = ()=>{
+    localStorage.removeItem('token')
+    setToken(null)
+    toast.success('Logged out successfully')
+  }
+
+  const deleteChat = async (e, chatId) => {
+  try {
+    e.stopPropagation();
+
+    const confirmDelete = window.confirm("Are you sure you want to delete this chat?");
+    if (!confirmDelete) return;
+
+    const { data } = await axios.delete('/api/chat/delete', {
+      data: { chatId },   // ✅ correct way to send body
+      headers: { Authorization: token }
+    });
+
+    if (data.success) {
+      setChats(prev => prev.filter(chat => chat._id !== chatId));
+      await fetchUserChats();
+      toast.success(data.message);
+    }
+
+  } catch (error) {
+    toast.error(error.message);
+  }
+};
 
   return (
     <div
@@ -25,7 +54,7 @@ const Sidebar = ({ isMenuOpen, setIsMenuOpen }) => {
       />
 
       {/* New Chat Button */}
-      <button className="flex justify-center items-center w-full py-1.5 mt-6
+      <button onClick={createNewChat} className="flex justify-center items-center w-full py-1.5 mt-6
       text-white bg-gradient-to-r from-[#a456f7] to-[#3d81f6]
       text-xs rounded-md cursor-pointer">
         <span className="mr-2 text-lg">+</span> New Chat
@@ -79,6 +108,7 @@ const Sidebar = ({ isMenuOpen, setIsMenuOpen }) => {
                 src={assets.bin_icon}
                 className="hidden group-hover:block w-3 cursor-pointer not-dark:invert"
                 alt=""
+                onClick={e=> toast.promise(deleteChat(e , chat._id),{loading:'deleting...'})}
               />
             </div>
           ))}
@@ -147,7 +177,7 @@ const Sidebar = ({ isMenuOpen, setIsMenuOpen }) => {
           {user ? user.name : "Login your Account"}
         </p>
         {user &&
-          <img
+          <img onClick={logout}
             src={assets.logout_icon}
             className="h-5 cursor-pointer hidden not-dark:invert group-hover:block"
             alt=""

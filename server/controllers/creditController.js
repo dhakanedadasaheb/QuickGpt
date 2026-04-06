@@ -1,5 +1,6 @@
 import Stripe from 'stripe';
 import Transaction from "../models/Transaction.js";
+import User from "../models/User.js";
 
 const plans = [{
         _id: "basic",
@@ -24,8 +25,7 @@ const plans = [{
     }
 ]
 
-
-// aPI controller for getting all plans
+// GET PLANS
 export const getPlans = async(req, res) => {
     try {
         res.json({ success: true, plans });
@@ -34,11 +34,10 @@ export const getPlans = async(req, res) => {
     }
 }
 
-// Stripe
+// STRIPE
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
-
-// API controller for purchasing plan
+// PURCHASE PLAN
 export const purchasePlan = async(req, res) => {
     try {
         const { planId } = req.body;
@@ -50,7 +49,6 @@ export const purchasePlan = async(req, res) => {
             return res.json({ success: false, message: "Invalid Plan" });
         }
 
-        // Create new transaction
         const transaction = await Transaction.create({
             userId: userId,
             planId: plan._id,
@@ -60,6 +58,7 @@ export const purchasePlan = async(req, res) => {
         });
 
         const { origin } = req.headers;
+
         const session = await stripe.checkout.sessions.create({
             line_items: [{
                 price_data: {
@@ -69,17 +68,47 @@ export const purchasePlan = async(req, res) => {
                         name: plan.name,
                     }
                 },
-                quantity: 2
-            }, ],
+                quantity: 1
+            }],
             mode: 'payment',
-            success_url: `${origin}/loading`,
+            success_url: `${origin}/loading?transactionId=${transaction._id}`,
             cancel_url: `${origin}`,
             metadata: { transactionId: transaction._id.toString(), appId: "quickgpt" },
             expires_at: Math.floor(Date.now() / 1000) + (30 * 60)
         })
 
         res.json({ success: true, url: session.url });
+
     } catch (error) {
         res.json({ success: false, message: error.message });
+    }
+}
+
+// VERIFY PAYMENT (REQUIRED FOR CREDIT UPDATE)
+export const verifyPayment = async(req, res) => {
+    try {
+        const { transactionId } = req.body;
+
+        const transaction = await Transaction.findById(transactionId);
+
+        if (!transaction) {
+            return res.json({ success: false });
+        }
+
+        if (transaction.isPaid) {
+            return res.json({ success: true });
+        }
+
+        transaction.isPaid = true;
+        await transaction.save();
+
+        await User.findByIdAndUpdate(transaction.userId, {
+            $inc: { credits: transaction.credits }
+        });
+
+        res.json({ success: true });
+
+    } catch (error) {
+        res.json({ success: false });
     }
 }

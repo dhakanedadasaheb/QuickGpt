@@ -1,8 +1,8 @@
+import axios from "axios";
 import imagekit from "../configs/imageKit.js";
 import openai from "../configs/openai.js";
 import Chat from "../models/Chat.js";
 import User from "../models/User.js";
-import axios from "axios";
 
 // Text-based AI Chat Controller
 export const textMessageController = async(req, res) => {
@@ -87,7 +87,7 @@ export const imageMessageController = async(req, res) => {
             content: uploadResponse.url,
             timestamp: Date.now(),
             isImage: true,
-            isPublished
+            isPublished: true
         };
 
         res.json({ success: true, reply });
